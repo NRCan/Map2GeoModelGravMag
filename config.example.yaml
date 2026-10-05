@@ -1,0 +1,113 @@
+# The example input files referenced below are provided by the Zenodo
+# reproducibility dataset: https://doi.org/10.5281/zenodo.20723118
+# Place the downloaded files in the corresponding data/ subdirectories.
+# Portable configuration template.
+# Copy to config.local.yaml, adjust paths if needed, and keep the local file untracked.
+# Grid bounds, cell sizes, and horizontal padding are command-line arguments, for example:
+# python main.py --config config.local.yaml --minx 425500 --miny 6065500 \
+#   --maxx 438300 --maxy 6078300 --dx 50 --dy 50 --hpadding 500
+
+# Reproducibility: 1 uses random_seed; 0 generates and records a new seed per run (e.g. fully random).
+set_random_seed: 1
+random_seed: 1234
+
+# Output directory; UUID-named NPZ, log, and optional plot/VTK files are written here.
+path_output: 'outputs/'
+
+crs: 'EPSG:3158'  # CRS for this simulation: NAD83(CSRS) / UTM zone 14N
+
+# Geological polygon file and simulation CRS used for geology, CLI bounds, model, and outputs.
+# Keep all natmap_6sheets_merged.* shapefile components together in data/geology/.
+infile: 'data/geology/natmap_6sheets_merged.shp'
+
+# Geological-volume controls. Distances are metres.
+dz: 50.0                 # vertical cell size; maxz and ztop must be exact multiples
+maxz: 5000.0             # modeled earth depth
+padding: 20              # extra vertical cells above and below the core volume; integer >= 0
+min_num_rock_units: 4    # minimum non-default geological units required to continue a run
+lower_surface_prob: 0    # probability from 0 to 1 of adding a lower polynomial surface (e.g. geological discontinuity)
+apply_deform_2D: 0       # 1 deforms the rasterized surface geology; 0 keeps it unchanged
+apply_deform_3D: 0       # 1 deforms the 3D geology; 0 produces vertical prisms
+
+# Spreadsheet mapping original geological unit codes to modeled lithofacies.
+file_with_natmap_classes: 'data/remapping/NSM_Lithology_LUT_NATMAPCodes_ESV2.xls'
+key_column: 'UNIT_CODE'  # Shapefile code (must exist in shapefile)
+value_column: '10_classes'  # generalized labels (must also exist in constants.py)
+
+# Optional source-code overrides applied after reading the spreadsheet.
+# Each source code must exist in the lookup and each destination must be a valid class; use {} for none.
+swap_rock_type_coding:
+  P2: ulmaf
+
+# Optional visualization and saved property-grid shape.
+plot_pyvista: 0          # 1 saves a PyVista 3D screenshot
+save_vtk_file: 0         # 1 saves VTK data; requires plot_pyvista: 1
+save_output_grid_mode: 2d  # 2d = surface slices; 3d = full cropped earth volumes
+
+# Gravity and magnetic forward-model controls.
+ztop: 150.0              # top of air volume; multiple of dz and above target_elevation_m
+inclinaison: 90.0        # inducing magnetic-field inclination in degrees
+declinaison: 0.0         # inducing magnetic-field declination in degrees
+totalf: 60600.0          # inducing magnetic-field intensity in nT
+
+# Forward-field elevation controls.
+elevation_modeling:
+  target_elevation_m: 80.0       # requested field elevation above ground, in metres
+  compute_above_ground_only: 1   # 1 computes the selected above-ground target only
+  sampling_mode: z_linear_interpolation  # z_linear_interpolation | downward_continuation
+
+# Numerical controls.
+fft_workers: 1           # scipy FFT workers; use 1 for each parallel/SLURM task
+eotvos: 1                # 1 converts gravity gradients to Eotvos; 0 keeps native units
+Ix: 4                    # Gauss-FFT quadrature points in x and y; integer >= 2
+
+# Handling of physical rock properties
+# 1 samples log10 magnetic susceptibility statistics; 0 samples normal statistics.
+use_log_transformed_susc: 1
+
+# Multipliers applied to the tabulated within-class standard deviations.
+# 0 removes within-class variation (e.g. use mean); 1 uses the full tabulated standard deviation.
+rock_property_sampling:
+  density:
+    within_class_stddev_multiplier: 0.35
+  magnetic_susceptibility:
+    linear:
+      within_class_stddev_multiplier: 0.35
+    log10:
+      within_class_stddev_multiplier: 0.35
+
+# Neutral properties assigned to no-data, unknown, and unclassified geology.
+default_class_properties:
+  density_mode: zero_contrast
+  susceptibility_si: 0.0
+
+# Modelling methods - At least one gravity or magnetic method list must be non-empty.
+# Magnetic method IDs; use [] to disable magnetic modeling.
+#  1: TMI (Bhattacharyya 1966)       2: TMI (Bhattacharyya & Navolio 1975)
+#  3: Bx    4: By    5: Bz    6: Bxx    7: Bxy    8: Bxz    9: Byy    10: Byz    11: Bzz
+mag_modeling_methods: [1, 6, 9, 11]
+
+# Gravity method IDs; use [] to disable gravity modeling.
+#  1: Gz    2: Gx    3: Gy    4: Gxx    5: Gxy    6: Gxz    7: Gyy    8: Gyz    9: Gzz
+gravi_modeling_methods: [1, 4, 7, 9]
+
+# Diagnostic and additional products.
+make_plots: 1                       # 1 saves the diagnostic PDF
+compute_tilt_products: 1            # requires method 1 in each non-empty method list
+compute_field_vertical_derivatives: 1  # measured Bzz/Gzz; adds modeled method 11/9 as needed
+
+# Optional observed magnetic QC. Input must be measured TMI/RTP, not a derivative component.
+# Keep the .ers header and its extensionless raster payload together in data/magnetics/.
+use_and_plot_field_mag: 1           # 1 loads, co-deforms, saves, and plots the raster
+mag_component_to_plot: 1            # must be 1; modeled magnetic method 1 is also required
+path_input_mag: 'data/magnetics/FlinFlon-Snow Lake_50m_MAG_Residual_Total_Field_RTP.ers'
+default_mag_value: -9999.0          # only finite, unmasked values above this are valid
+# field_mag_crs: 'EPSG:26914'       # optional override; the supplied ERS header already declares this CRS
+
+# Optional observed gravity QC. Input must be measured Gz, not a gradient component.
+# Keep the .ers header, .ers.aux.xml, and extensionless raster payload together in data/gravity/.
+use_and_plot_field_gravi: 1         # 1 loads, co-deforms, saves, and plots the raster
+gravi_component_to_plot: 1          # must be 1; modeled gravity method 1 is also required
+path_input_gravi: 'data/gravity/2400019_GRAV_Gd_FFT_2P95_FILT_onMagGrid.ers'
+default_gravi_value: -9999.0        # only finite, unmasked values above this are valid
+field_gravi_crs: 'EPSG:26914'       # optional override

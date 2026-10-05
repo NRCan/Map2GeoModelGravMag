@@ -1,0 +1,42 @@
+# Runtime and documentation dependencies for Map2GeoModelGravMag
+
+# Core numerical stack
+numpy<2
+scipy==1.11.4
+pandas==2.2.3
+
+# Geospatial stack
+rasterio==1.3.9
+geopandas==0.13.2
+shapely==2.0.1
+fiona==1.9.6
+pyproj
+alphashape==1.3.1
+# The repo does not import osgeo directly; installing GDAL from pip on Windows
+# often triggers a source build that requires native GDAL headers/libraries.
+
+# Visualization
+matplotlib==3.10.3
+pyvista==0.41.1
+vtk==9.2.6
+
+# Image and augmentation
+albumentations==1.3.1
+# volumentations-3D depends on opencv-python (not headless) and has very loose
+# dependency metadata, so keep the OpenCV/Numpy/Scipy stack pinned explicitly.
+opencv-python<4.9
+volumentations-3D==1.0.4
+
+# Utilities
+PyYAML==6.0
+xlrd>=2.0.1
+symfit==0.5.6
+recommonmark==0.7.1
+pytest
+
+# Documentation
+Sphinx>=7,<9
+myst-parser>=2,<5
+sphinx-rtd-theme>=2,<4
+sphinxcontrib-katex>=0.9,<1
+sphinx-autoapi>=3,<4

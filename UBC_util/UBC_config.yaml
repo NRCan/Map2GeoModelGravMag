@@ -1,0 +1,38 @@
+# Config for standalone UBC-based gravity/magnetic modeling.
+# Run:
+#   .venv\Scripts\python.exe UBC_util/UBC_grid_modeling.py --config UBC_util/UBC_config.yaml
+
+set_random_seed: 1
+
+ubc_inputs:
+  mesh_file: 'data/ubc/model_mesh.ubc'
+  density_file: 'data/ubc/model.den'
+  susceptibility_file: 'data/ubc/model.sus'
+
+# Parameters copied from config.yaml that are needed by forward modeling.
+inclinaison: 79.3
+declinaison: 9.0
+totalf: 60600.0
+Ix: 4
+fft_workers: 1
+
+eotvos: 0 # 1: convert gravity gradiometer components to Eotvos (x10000); 0: keep native units
+
+# UBC .dat export frame:
+# - current: use current repo's internal frame mapping (default)
+# - reference_compat: reproduce historical UBC reference-style value mapping
+ubc_export_frame_mode: reference_compat
+save_npz_file: 0  # 1: save npz (with frame remapping); 0: skip npz and save .dat only
+
+elevation_modeling:
+  target_elevation_m: 80.0
+  compute_above_ground_only: 1
+  sampling_mode: z_linear_interpolation   # downward_continuation | z_linear_interpolation
+
+add_air_layers: 0
+number_of_air_layers_to_add: 3
+
+mag_modeling_methods: [1, 6, 9, 11]
+gravi_modeling_methods: [1, 4, 5, 6, 7, 8, 9]
+
+path_output: 'outputs/ubc/'
