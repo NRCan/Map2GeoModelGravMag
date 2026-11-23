@@ -294,7 +294,7 @@ components. Geophysical Prospecting, 72(2), pp.809-832. https://doi.org/10.1111/
 
 ## License
 
-This project is licensed under the MIT License. See `LICENSE`.
+This project is licensed under the Apache 2.0 License. See `LICENSE`.
 
 ---
 
@@ -622,4 +622,4 @@ components. Geophysical Prospecting, 72(2), pp.809-832. https://doi.org/10.1111/
 
 ## Licence
 
-Ce projet est distribué sous licence MIT. Consultez `LICENSE`.
+Ce projet est distribué sous licence Apache 2.0. Consultez `LICENSE`.
