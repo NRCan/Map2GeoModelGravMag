@@ -292,7 +292,7 @@ Boulanger, O., 2024. 2D fast Fourier transform analytical solutions in all space
 components. Geophysical Prospecting, 72(2), pp.809-832. https://doi.org/10.1111/1365-2478.13427.
 
 
-## License
+## License and copyright
 
 This project is licensed under the Apache 2.0 License. See `LICENSE`.
 
@@ -622,7 +622,7 @@ models and gravity–magnetic datasets from geological maps. SoftwareX (submitte
 Boulanger, O., 2024. 2D fast Fourier transform analytical solutions in all space for all gravity and magnetic
 components. Geophysical Prospecting, 72(2), pp.809-832. https://doi.org/10.1111/1365-2478.13427.
 
-## Licence
+## Licence et droits d'auteur
 
 Ce projet est distribué sous licence Apache 2.0. Consultez `LICENSE`.
 
