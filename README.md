@@ -296,6 +296,8 @@ components. Geophysical Prospecting, 72(2), pp.809-832. https://doi.org/10.1111/
 
 This project is licensed under the Apache 2.0 License. See `LICENSE`.
 
+© His Majesty the King in Right of Canada as represented by the Minister of Natural Resources, 2026
+
 ---
 
 # Version française
@@ -623,3 +625,5 @@ components. Geophysical Prospecting, 72(2), pp.809-832. https://doi.org/10.1111/
 ## Licence
 
 Ce projet est distribué sous licence Apache 2.0. Consultez `LICENSE`.
+
+© Sa Majesté le Roi du chef du Canada représenté par le ministre des Ressources naturelles, 2026
