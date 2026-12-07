@@ -195,21 +195,6 @@ Important archive entries include:
 - `params`, `replay_2D`, `seed_3D`, `npz_schema_version`, and
   `npz_requires_allow_pickle`.
 
-The archive retains Python-object values for compatibility with downstream
-projects. Load only trusted workflow outputs with `allow_pickle=True`:
-
-```python
-import pickle
-
-import numpy as np
-
-with np.load("output.npz", allow_pickle=True) as archive:
-    params = archive["params"].item()
-    replay_2d = pickle.loads(archive["replay_2D"].item())
-    method_names = archive["modeled_method_name_map"].item()
-    schema_version = int(archive["npz_schema_version"])
-```
-
 ## Documentation
 
 Sphinx AutoAPI generates the API reference from the source docstrings. Build
@@ -517,22 +502,6 @@ Les entrées importantes de l'archive comprennent :
   les dimensions des cellules, la marge et les métadonnées de calage de la grille.
 - `params`, `replay_2D`, `seed_3D`, `npz_schema_version` et
   `npz_requires_allow_pickle`.
-
-L'archive conserve des valeurs d'objets Python pour assurer la compatibilité
-avec les projets en aval. Chargez uniquement les sorties fiables du flux de
-travail avec `allow_pickle=True` :
-
-```python
-import pickle
-
-import numpy as np
-
-with np.load("output.npz", allow_pickle=True) as archive:
-    params = archive["params"].item()
-    replay_2d = pickle.loads(archive["replay_2D"].item())
-    method_names = archive["modeled_method_name_map"].item()
-    schema_version = int(archive["npz_schema_version"])
-```
 
 ## Documentation
 
