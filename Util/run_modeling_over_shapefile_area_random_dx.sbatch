@@ -170,8 +170,9 @@ echo "miny=$miny  maxy=$maxy"
 echo "--------------------------------------"
 
 # -----------------------------
-# RUN PYTHON PIPELINE (ONE SAMPLE)
+# RUN PYTHON PIPELINE (ONE SAMPLE); main.py writes a pickle-free NPZ schema-v2 archive.
 # -----------------------------
+echo "Output format: pickle-free NPZ schema v2 (native NumPy arrays + JSON metadata)"
 "$PYTHON" "$SCRIPT" \
   --config "$CONFIG" \
   --minx "$minx" \

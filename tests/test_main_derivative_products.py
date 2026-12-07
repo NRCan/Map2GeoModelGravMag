@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import pickle
-
 import numpy as np
 
 import main
+from Util.npz_io import read_npz_metadata, save_npz
 
 
 def test_prepare_magnetic_fields_skips_bzz_and_tilt_when_disabled() -> None:
@@ -114,7 +113,7 @@ def test_modeled_tilt_uses_method_1_even_when_it_is_not_first(monkeypatch) -> No
     np.testing.assert_array_equal(result, modeled[1])
 
 
-def test_build_npz_payload_keeps_tilt_keys_with_none_values(tmp_path) -> None:
+def test_build_npz_payload_omits_unavailable_arrays_and_loads_without_pickle(tmp_path) -> None:
     params = {
         "save_output_grid_mode": "2d",
         "ztop": 0.0,
@@ -168,7 +167,7 @@ def test_build_npz_payload_keeps_tilt_keys_with_none_values(tmp_path) -> None:
         "dz": 50.0,
     }
 
-    payload = main._build_npz_payload(
+    arrays, metadata = main._build_npz_payload(
         params=params,
         cropped=cropped,
         geom=geom,
@@ -179,33 +178,37 @@ def test_build_npz_payload_keeps_tilt_keys_with_none_values(tmp_path) -> None:
         has_mag_methods=False,
     )
 
-    assert "simgrav_tilt" in payload
-    assert "simmag_tilt" in payload
-    assert payload["simgrav_tilt"] is None
-    assert payload["simmag_tilt"] is None
-    assert payload["fieldmag_valid_mask"] is None
-    assert payload["fieldgravi_valid_mask"] is None
+    assert "simgrav_tilt" not in arrays
+    assert "simmag_tilt" not in arrays
+    assert "fieldmag_valid_mask" not in arrays
+    assert "fieldgravi_valid_mask" not in arrays
     for redundant_layer_count in ("nz", "nz_earth", "nz_forward", "n_air_layers"):
-        assert redundant_layer_count not in payload
-    np.testing.assert_allclose(payload["x_coords"], [50.0, 150.0, 250.0])
-    np.testing.assert_allclose(payload["y_coords"], [50.0, 150.0])
-    assert payload["horizontal_bounds_role"] == "cell_edges"
-    assert payload["horizontal_coordinate_role"] == "cell_centers"
-    assert payload["horizontal_y_index_direction"] == "south_to_north"
-    assert payload["horizontal_grid_registration_version"] == 2
-    assert payload["npz_schema_version"] == np.int64(1)
-    assert payload["npz_requires_allow_pickle"] == np.bool_(True)
-    assert payload["params"] is params
-    assert pickle.loads(payload["replay_2D"]) is None
-    assert payload["model_crs"] is None
-    assert payload["fieldmag_source_crs"] is None
-    assert payload["fieldmag_reprojected_to_model_crs"] == np.bool_(False)
+        assert redundant_layer_count not in arrays
+    np.testing.assert_allclose(arrays["x_coords"], [50.0, 150.0, 250.0])
+    np.testing.assert_allclose(arrays["y_coords"], [50.0, 150.0])
+    assert np.all(np.isnan(arrays["density_3D"]))
+    assert metadata["horizontal_bounds_role"] == "cell_edges"
+    assert metadata["horizontal_coordinate_role"] == "cell_centers"
+    assert metadata["horizontal_y_index_direction"] == "south_to_north"
+    assert metadata["horizontal_grid_registration_version"] == 2
+    assert metadata["params"] is params
+    assert metadata["replay_2d"] is None
+    assert metadata["modeled_methods"] == {"gravity": [], "magnetic": []}
+    assert metadata["model_crs"] is None
+    assert metadata["fieldmag_source_crs"] is None
+    assert metadata["fieldmag_reprojected_to_model_crs"] == np.bool_(False)
 
-    archive_path = tmp_path / "compatibility.npz"
-    np.savez(archive_path, **payload)
-    with np.load(archive_path, allow_pickle=True) as archive:
+    archive_path = tmp_path / "pickle_free.npz"
+    save_npz(archive_path, arrays=arrays, metadata=metadata)
+    with np.load(archive_path, allow_pickle=False) as archive:
+        decoded_metadata = read_npz_metadata(archive)
+        for name in archive.files:
+            assert not archive[name].dtype.hasobject
         for redundant_layer_count in ("nz", "nz_earth", "nz_forward", "n_air_layers"):
             assert redundant_layer_count not in archive.files
-        assert archive["params"].item() == params
-        assert pickle.loads(archive["replay_2D"].item()) is None
-        assert int(archive["npz_schema_version"]) == 1
+        np.testing.assert_equal(archive["density_3D"], arrays["density_3D"])
+        assert decoded_metadata["params"] == params
+        assert decoded_metadata["replay_2d"] is None
+        assert decoded_metadata["schema_version"] == 2
+        assert decoded_metadata["format"] == "Map2GeoModelGravMag"
+        assert decoded_metadata["producer"] == "Map2GeoModelGravMag"

@@ -12,6 +12,7 @@ import numpy as np
 import yaml
 
 from GravMagfft2DGauss import gravmagfft2dgauss
+from Util.npz_io import save_npz
 from Util.params_compat import normalize_params
 from Util.random_utils import configure_random_seed
 from Util.runtime_validation import validate_forward_control_params, validate_modeling_method_ids
@@ -228,6 +229,62 @@ def _apply_export_frame_mode_to_fields(
     )
 
 
+def _save_npz_output(
+    outfn: Path,
+    *,
+    density: np.ndarray,
+    magsus: np.ndarray,
+    gravfields: np.ndarray,
+    magfields: np.ndarray,
+    geom: dict,
+    ubc_inputs,
+    params: dict,
+    export_frame_mode: str,
+) -> None:
+    """Write the optional UBC-workflow NPZ using the shared pickle-free schema."""
+    array_names = [
+        "density_3D",
+        "gravfields",
+        "magfields",
+        "susc_3D",
+        "x",
+        "xc",
+        "y",
+        "yc",
+        "z",
+        "zc",
+    ]
+    save_npz(
+        outfn,
+        arrays={
+            "density_3D": density,
+            "susc_3D": magsus,
+            "gravfields": gravfields,
+            "magfields": magfields,
+            "x": ubc_inputs.x,
+            "y": ubc_inputs.y,
+            "z": ubc_inputs.z,
+            "xc": ubc_inputs.xc,
+            "yc": ubc_inputs.yc,
+            "zc": ubc_inputs.zc,
+        },
+        metadata={
+            "params": params,
+            "nx": int(geom["nx"]),
+            "ny": int(geom["ny"]),
+            "nz": int(geom["nz"]),
+            "dx": float(ubc_inputs.dx),
+            "dy": float(ubc_inputs.dy),
+            "dz": float(ubc_inputs.dz),
+            "ubc_export_frame_mode": export_frame_mode,
+            "ubc_dat_export_value_mapping": (
+                "data[j,i]" if export_frame_mode == "current" else "data[i,j]"
+            ),
+            "available_arrays": array_names,
+        },
+    )
+
+
 def main() -> None:
     """Execute standalone UBC mesh/model forward workflow."""
     start = time.time()
@@ -261,29 +318,16 @@ def main() -> None:
             "[EXPORT] save_npz_file=1: applying ubc_export_frame_mode=%s to .npz arrays.",
             export_frame_mode,
         )
-        np.savez(
+        _save_npz_output(
             outfn,
-            density_3D=density,
-            susc_3D=magsus,
+            density=density,
+            magsus=magsus,
             gravfields=npz_gravfields,
             magfields=npz_magfields,
+            geom=geom,
+            ubc_inputs=ubc_inputs,
             params=params,
-            nx=int(geom["nx"]),
-            ny=int(geom["ny"]),
-            nz=int(geom["nz"]),
-            dx=float(ubc_inputs.dx),
-            dy=float(ubc_inputs.dy),
-            dz=float(ubc_inputs.dz),
-            x=ubc_inputs.x,
-            y=ubc_inputs.y,
-            z=ubc_inputs.z,
-            xc=ubc_inputs.xc,
-            yc=ubc_inputs.yc,
-            zc=ubc_inputs.zc,
-            ubc_export_frame_mode=export_frame_mode,
-            ubc_dat_export_value_mapping=(
-                "data[j,i]" if export_frame_mode == "current" else "data[i,j]"
-            ),
+            export_frame_mode=export_frame_mode,
         )
     else:
         logging.info("[EXPORT] save_npz_file=0: skipping .npz export and .npz frame remapping.")

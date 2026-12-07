@@ -11,7 +11,8 @@
 set_random_seed: 1
 random_seed: 1234
 
-# Output directory; UUID-named NPZ, log, and optional plot/VTK files are written here.
+# Output directory; UUID-named pickle-free NPZ, log, and optional plot/VTK files are written here.
+# Scientific arrays remain native NumPy arrays, including any NaN values; structured metadata is JSON encoded.
 path_output: 'outputs/'
 
 crs: 'EPSG:3158'  # CRS for this simulation: NAD83(CSRS) / UTM zone 14N

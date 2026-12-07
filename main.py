@@ -5,7 +5,6 @@ import logging
 import time
 import uuid
 import yaml
-import pickle
 
 import geopandas as gpd
 import numpy as np
@@ -39,6 +38,7 @@ from Util.params_compat import (
     use_and_plot_field_mag_enabled,
 )
 from Util.grid_geometry import horizontal_cell_centers
+from Util.npz_io import save_npz
 from Util.path_utils import build_output_path
 from Util.random_utils import configure_random_seed
 from Util.runtime_validation import (
@@ -457,8 +457,8 @@ def _build_npz_payload(
     modeled_method_name_map: dict,
     has_grav_methods: bool,
     has_mag_methods: bool,
-) -> dict:
-    """Build a consistent NPZ payload for either 2D-slice or 3D-grid exports."""
+) -> tuple[dict, dict]:
+    """Build pickle-free arrays and metadata for a model NPZ export."""
     save_mode = _resolve_output_grid_mode(params)
     cropped_3d = cropped["cropped_3d"]
     cropped_lf10 = cropped_3d["three_d_lf10"]
@@ -510,13 +510,20 @@ def _build_npz_payload(
         density_saved = _first_layer_or_nan(cropped_3d["density"], int(saved_shape_2d[0]), int(saved_shape_2d[1]))
         susc_saved = _first_layer_or_nan(cropped_3d["magsus"], int(saved_shape_2d[0]), int(saved_shape_2d[1]))
 
-    payload = {
+    arrays = {
         "lf10_3D": lf10_saved,
         "density_3D": density_saved,
         "susc_3D": susc_saved,
         "gravfields": cropped["cropped_gravfields"],
         "magfields": cropped["cropped_magfields"],
-        "params": params,
+        "x_coords": x_coords,
+        "y_coords": y_coords,
+        "z_coords": z_coords,
+        "x_coords_cropped": x_coords_cropped,
+        "y_coords_cropped": y_coords_cropped,
+        "z_coords_cropped": z_coords_cropped,
+    }
+    optional_arrays = {
         "simgrav_tilt": cropped["cropped_2d"]["simgrav_tilt"],
         "simmag_tilt": cropped["cropped_2d"]["simmag_tilt"],
         "fieldmag": cropped["fieldmag"],
@@ -527,6 +534,22 @@ def _build_npz_payload(
         "fieldgravi_tilt": cropped["fieldgravi_tilt"],
         "fieldmag_valid_mask": cropped.get("fieldmag_valid_mask"),
         "fieldgravi_valid_mask": cropped.get("fieldgravi_valid_mask"),
+    }
+    arrays.update({name: value for name, value in optional_arrays.items() if value is not None})
+
+    modeled_methods = {
+        field_kind: [
+            {"id": int(method_id), "name": str(method_name)}
+            for method_id, method_name in method_names.items()
+        ]
+        for field_kind, method_names in modeled_method_name_map.items()
+    }
+    metadata = {
+        "params": params,
+        "replay_2d": replay_2D,
+        "seed_3d": int(seed_3d),
+        "modeled_methods": modeled_methods,
+        "available_arrays": sorted(arrays),
         "fieldmag_quantity": "tmi",
         "fieldgravi_quantity": "gz",
         "fieldmag_compare_method": MAG_BASE_FIELD_METHOD_ID,
@@ -566,40 +589,27 @@ def _build_npz_payload(
         "nx_cropped": int(cropped_lf10.shape[1]),
         "ny_cropped": int(cropped_lf10.shape[0]),
         "nz_cropped": int(cropped_lf10.shape[2]),
-        "x_coords": x_coords,
-        "y_coords": y_coords,
-        "z_coords": z_coords,
-        "x_coords_cropped": x_coords_cropped,
-        "y_coords_cropped": y_coords_cropped,
-        "z_coords_cropped": z_coords_cropped,
         "horizontal_bounds_role": "cell_edges",
         "horizontal_coordinate_role": "cell_centers",
         "horizontal_y_index_direction": "south_to_north",
         "horizontal_grid_registration_version": 2,
-        # Additive archive-level metadata. Existing keys and serialized types
-        # remain unchanged for downstream allow_pickle=True consumers.
-        "npz_schema_version": np.int64(1),
-        "npz_requires_allow_pickle": np.bool_(True),
-        "replay_2D": pickle.dumps(replay_2D),
-        "seed_3D": int(seed_3d),
-        "modeled_method_name_map": modeled_method_name_map,
         "save_output_grid_mode": save_mode,
-        "has_gravity_model": np.bool_(has_grav_methods),
-        "has_magnetic_model": np.bool_(has_mag_methods),
-        "has_density_model": np.bool_(has_grav_methods and (cropped_3d["density"] is not None)),
-        "has_susc_model": np.bool_(has_mag_methods and (cropped_3d["magsus"] is not None)),
-        "has_simgrav_tilt": np.bool_(cropped["cropped_2d"]["simgrav_tilt"] is not None),
-        "has_simmag_tilt": np.bool_(cropped["cropped_2d"]["simmag_tilt"] is not None),
-        "has_valid_fieldmag_data": np.bool_(
+        "has_gravity_model": bool(has_grav_methods),
+        "has_magnetic_model": bool(has_mag_methods),
+        "has_density_model": bool(has_grav_methods and (cropped_3d["density"] is not None)),
+        "has_susc_model": bool(has_mag_methods and (cropped_3d["magsus"] is not None)),
+        "has_simgrav_tilt": bool(cropped["cropped_2d"]["simgrav_tilt"] is not None),
+        "has_simmag_tilt": bool(cropped["cropped_2d"]["simmag_tilt"] is not None),
+        "has_valid_fieldmag_data": bool(
             isinstance(cropped.get("fieldmag_valid_mask"), np.ndarray)
             and np.any(cropped["fieldmag_valid_mask"])
         ),
-        "has_valid_fieldgravi_data": np.bool_(
+        "has_valid_fieldgravi_data": bool(
             isinstance(cropped.get("fieldgravi_valid_mask"), np.ndarray)
             and np.any(cropped["fieldgravi_valid_mask"])
         ),
     }
-    return payload
+    return arrays, metadata
 
 
 def main():
@@ -842,7 +852,7 @@ def main():
 
     outfn = build_output_path(params["path_output"], f"{unik_filename}.npz")
     logging.info("output npz archive: %s", outfn)
-    payload = _build_npz_payload(
+    arrays, metadata = _build_npz_payload(
         params=params,
         cropped=cropped,
         geom=geom,
@@ -852,7 +862,7 @@ def main():
         has_grav_methods=has_grav_methods,
         has_mag_methods=has_mag_methods,
     )
-    np.savez(str(outfn), **payload)
+    save_npz(outfn, arrays=arrays, metadata=metadata)
 
     if params["make_plots"]:
         plot.generate_plots(

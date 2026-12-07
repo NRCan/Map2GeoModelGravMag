@@ -22,7 +22,7 @@ eotvos: 0 # 1: convert gravity gradiometer components to Eotvos (x10000); 0: kee
 # - current: use current repo's internal frame mapping (default)
 # - reference_compat: reproduce historical UBC reference-style value mapping
 ubc_export_frame_mode: reference_compat
-save_npz_file: 0  # 1: save npz (with frame remapping); 0: skip npz and save .dat only
+save_npz_file: 0  # 1: also save a pickle-free npz (with frame remapping); 0: save UBC .dat only
 
 elevation_modeling:
   target_elevation_m: 80.0
